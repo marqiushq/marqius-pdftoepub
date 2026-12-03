@@ -1,0 +1,28 @@
+VERIFICATION
+Verification is intended to assist the Chocolatey moderators and community
+in verifying that this package's contents are trustworthy.
+
+This package is published by the author of the software, Simple AI LLC.
+
+tools\pdftoepub.exe is the file marqius-pdftoepub-windows-x86_64.exe of the
+GitHub release v0.1.0-beta.1 of Marqius PDF to EPUB, unchanged but for its name, so
+that its command is pdftoepub.
+
+1. Download the release's file and its list of checksums:
+   https://github.com/marqiushq/marqius-pdftoepub/releases/download/v0.1.0-beta.1/marqius-pdftoepub-windows-x86_64.exe
+   https://github.com/marqiushq/marqius-pdftoepub/releases/download/v0.1.0-beta.1/SHA256SUMS
+
+2. Compare the SHA-256 of both files with the line for
+   marqius-pdftoepub-windows-x86_64.exe in SHA256SUMS:
+   Get-FileHash .\marqius-pdftoepub-windows-x86_64.exe -Algorithm SHA256
+   Get-FileHash .\tools\pdftoepub.exe -Algorithm SHA256
+   (or: checksum -t sha256 -f tools\pdftoepub.exe)
+
+   SHA256: 11A2AD4F039D84B82FC81577D154835486D27D1ECD6AAB046B7FE7653B3B6045
+
+3. GitHub's build provenance for the release's file can be checked with
+   GitHub's command line:
+   gh attestation verify marqius-pdftoepub-windows-x86_64.exe --repo marqiushq/marqius-pdftoepub
+
+The licence is in tools\LICENSE.txt and at
+https://marqius.com/licence/marqius-pdftoepub

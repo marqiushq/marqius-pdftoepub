@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>marqius-pdftoepub</id>
+    <version>0.1.0-beta1</version>
+    <packageSourceUrl>https://github.com/marqiushq/marqius-pdftoepub/tree/main/chocolatey</packageSourceUrl>
+    <owners>marqius</owners>
+    <title>Marqius PDF to EPUB (preview)</title>
+    <authors>Simple AI LLC</authors>
+    <projectUrl>https://marqius.com/pdf-to-epub/</projectUrl>
+    <iconUrl>https://marqius.com/apple-touch-icon.png</iconUrl>
+    <copyright>Copyright (c) 2026 Simple AI LLC</copyright>
+    <licenseUrl>https://marqius.com/licence/marqius-pdftoepub</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <tags>pdf epub ebook converter publishing cli</tags>
+    <summary>Turn print PDFs into reflowable EPUB 3, HTML or Markdown: chapters, notes and page numbers kept.</summary>
+    <description>**Turn the PDFs books were printed from back into reflowable EPUB 3, clean HTML or Markdown, on your own computer.** Chapters, paragraphs that run across page turns, italics, lists, tables, footnotes, pictures and the printed page numbers come back as the book was set.
+
+## What comes back
+
+- **Chapters and headings**, and the e-book's contents made from them
+- **Paragraphs whole**, joined across page turns, with words broken at line ends put back together
+- **The look of the words:** italics, bold, small capitals, underline, strike-through, colour
+- **Lists** (lists inside lists too), **tables** whose cells wrap, with their head rows, and **boxes**
+- **Footnotes** that open where they are called
+- **Pictures** with their captions, verse line by line, and scene breaks
+- **The printed page numbers**, as the e-book's page list, so a reader can follow the print edition
+
+Running heads, page numbers in the margins and other furniture of the printed page are left out.
+
+## Licence
+
+Marqius PDF to EPUB is commercial software from Simple AI LLC, licensed, not sold.
+
+- **Evaluate it on 5 books.** In each evaluation copy, about half the printed pages, chosen at random, say "Intentionally left blank", and a last page says it is an evaluation copy.
+- **A licence for a book** makes that book's e-book whole, in every format, as often as you convert it. [See the plans](https://marqius.com/licence/marqius-pdftoepub).
+- **To use a licence,** run `pdftoepub licence add &lt;licence&gt;`, or set `MARQIUS_LICENCE` to the licence, or to a file or folder that holds licences.
+
+`pdftoepub licence` shows the evaluation's books and your licences.</description>
+    <releaseNotes>https://github.com/marqiushq/marqius-pdftoepub/releases/tag/v0.1.0-beta.1</releaseNotes>
+  </metadata>
+</package>
