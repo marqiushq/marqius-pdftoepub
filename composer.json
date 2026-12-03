@@ -1,0 +1,52 @@
+{
+    "name": "marqius/pdftoepub",
+    "description": "Turn print PDFs into reflowable EPUB 3, HTML or Markdown: chapters, notes and page numbers kept.",
+    "type": "library",
+    "keywords": [
+        "pdf-to-epub",
+        "epub",
+        "epub3",
+        "pdf",
+        "ebook",
+        "ebook-converter",
+        "pdf-converter",
+        "publishing",
+        "digital-publishing",
+        "backlist",
+        "reflowable",
+        "footnotes",
+        "page-list",
+        "html",
+        "markdown",
+        "cli",
+        "command-line",
+        "accessibility",
+        "ocr",
+        "marqius"
+    ],
+    "homepage": "https://marqius.com/pdf-to-epub/",
+    "license": "proprietary",
+    "authors": [
+        {
+            "name": "Simple AI LLC",
+            "email": "hello@marqius.com",
+            "homepage": "https://marqius.com"
+        }
+    ],
+    "support": {
+        "email": "hello@marqius.com",
+        "source": "https://github.com/marqiushq/marqius-pdftoepub"
+    },
+    "require": {
+        "php": ">=7.4",
+        "ext-json": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Marqius\\PdfToEpub\\": "src/"
+        }
+    },
+    "bin": [
+        "bin/pdftoepub"
+    ]
+}

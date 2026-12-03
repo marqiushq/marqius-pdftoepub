@@ -60,7 +60,9 @@ jobs:
           v=$(release/marqius-pdftoepub-linux-x86_64 --version | awk '{print $2}')
           [ "v$v" = "${{ inputs.tag }}" ] || { echo "the program says $v, the tag is ${{ inputs.tag }}"; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
-          echo "engine=$(tr -d ' \n' < release/engine)" >> "$GITHUB_OUTPUT"
+          # the package recipes: the engine commit in release/packages, else the one the programs came from
+          if [ -s release/packages ]; then echo "engine=$(tr -d ' \n' < release/packages)" >> "$GITHUB_OUTPUT"
+          else echo "engine=$(tr -d ' \n' < release/engine)" >> "$GITHUB_OUTPUT"; fi
 
       - name: The engine's package recipes only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -226,12 +228,13 @@ jobs:
         id: auth
         if: env.FIRST == ''
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
-      - name: The crate, as packaged and checked
+      - name: The crate, as packaged and checked (from a folder outside any git repository)
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token || env.FIRST }}
         run: |
-          cd dist/crates/marqius-pdftoepub
-          cargo publish --locked --allow-dirty
+          cp -R dist/crates/crate "$RUNNER_TEMP/marqius-pdftoepub"
+          cd "$RUNNER_TEMP/marqius-pdftoepub"
+          cargo publish --locked
 
   nuget:
     needs: make

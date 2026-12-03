@@ -1,0 +1,20 @@
+#!/usr/bin/env php
+<?php
+// The pdftoepub command (vendor/bin/pdftoepub): runs the program for this machine, downloaded and
+// checked the first time, with this command's arguments, standard input, output and error, and ends
+// as it ends. On Unix, with PHP's pcntl, the program takes this process's place.
+require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR . 'Program.php';
+
+try {
+    $program = Marqius\PdfToEpub\Program::path();
+} catch (Throwable $e) {
+    fwrite(STDERR, 'pdftoepub: ' . $e->getMessage() . PHP_EOL);
+    exit(1);
+}
+
+$args = array_slice($_SERVER['argv'], 1);
+if (PHP_OS_FAMILY !== 'Windows' && function_exists('pcntl_exec')) {
+    @pcntl_exec($program, $args); // returns only if the program could not be started
+}
+$process = proc_open(array_merge([$program], $args), [STDIN, STDOUT, STDERR], $pipes);
+exit(is_resource($process) ? proc_close($process) : 1);
