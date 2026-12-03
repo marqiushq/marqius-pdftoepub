@@ -30,8 +30,51 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  engine:
+    # The engine commit this run is about, and on a tag the build of that commit made ahead of it (a
+    # run by hand), if its files are still kept: a release is then made from those very files, whose
+    # checksums the Composer package already carries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      commit: ${{ steps.which.outputs.commit }}
+      reuse: ${{ steps.ahead.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The engine commit
+        id: which
+        env:
+          ENGINE: ${{ inputs.engine }}
+        run: |
+          commit=${ENGINE:-$(tr -d ' \n' < release/engine)}
+          echo "$commit" | grep -Eq '^[0-9a-f]{40}$' || { echo "the engine commit must be one full hash"; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "engine commit $commit"
+      - name: A build of it made ahead, still kept (a tag only)
+        id: ahead
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.which.outputs.commit }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?status=success&per_page=50" \
+                --jq ".workflow_runs[] | select(.display_title == \"build $COMMIT\") | .id" | head -1)
+          if [ -n "$run" ] && gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '[.artifacts[] | select(.expired | not)] | length' | grep -qx '[5-9]'; then
+            echo "run=$run" >> "$GITHUB_OUTPUT"
+            echo "the release is made from build run $run: nothing is built again"
+          else
+            echo "no build of $COMMIT made ahead is kept: this run builds it"
+          fi
+
   build:
     name: build ${{ matrix.platform }}
+    needs: engine
+    if: needs.engine.outputs.reuse == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -48,21 +91,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: The engine commit
-        id: engine
-        env:
-          ENGINE: ${{ inputs.engine }}
-        run: |
-          commit=${ENGINE:-$(tr -d ' \n' < release/engine)}
-          echo "$commit" | grep -Eq '^[0-9a-f]{40}$' || { echo "the engine commit must be one full hash"; exit 1; }
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
-          echo "engine commit $commit"
-
       - name: The engine's source (read-only key)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ secrets.ENGINE_REPO }}
-          ref: ${{ steps.engine.outputs.commit }}
+          ref: ${{ needs.engine.outputs.commit }}
           ssh-key: ${{ secrets.ENGINE_DEPLOY_KEY }}
           path: engine
           persist-credentials: false
@@ -109,7 +142,8 @@ jobs:
     # The Docker image for both chips, from the two Linux programs built above (nothing compiled
     # again), as an OCI archive with GitHub's build provenance for its digest. Agent37 tests it and
     # copies it to Docker Hub unchanged.
-    needs: build
+    needs: [engine, build]
+    if: needs.engine.outputs.reuse == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -121,17 +155,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: The engine commit
-        id: engine
-        env:
-          ENGINE: ${{ inputs.engine }}
-        run: echo "commit=${ENGINE:-$(tr -d ' \n' < release/engine)}" >> "$GITHUB_OUTPUT"
-
       - name: The engine's image recipe only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ secrets.ENGINE_REPO }}
-          ref: ${{ steps.engine.outputs.commit }}
+          ref: ${{ needs.engine.outputs.commit }}
           ssh-key: ${{ secrets.ENGINE_DEPLOY_KEY }}
           path: engine
           persist-credentials: false
@@ -178,11 +206,14 @@ jobs:
           retention-days: 30
 
   release:
-    needs: [build, image]
+    needs: [engine, build, image]
+    # after this run's own build, or (a tag with a build made ahead) from that build's files
+    if: always() && needs.engine.result == 'success' && (needs.engine.outputs.reuse != '' || (needs.build.result == 'success' && needs.image.result == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: write
+      actions: read
       id-token: write
       attestations: write
     steps:
@@ -190,17 +221,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: The engine commit
-        id: engine
-        env:
-          ENGINE: ${{ inputs.engine }}
-        run: echo "commit=${ENGINE:-$(tr -d ' \n' < release/engine)}" >> "$GITHUB_OUTPUT"
-
       - name: The engine's Cargo.toml and Cargo.lock only, for the SBOM
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ secrets.ENGINE_REPO }}
-          ref: ${{ steps.engine.outputs.commit }}
+          ref: ${{ needs.engine.outputs.commit }}
           ssh-key: ${{ secrets.ENGINE_DEPLOY_KEY }}
           path: engine
           persist-credentials: false
@@ -211,9 +236,12 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          # the programs only (the image goes to Docker Hub), from this run or the build made ahead
           pattern: '*-*'
           path: dist
           merge-multiple: true
+          run-id: ${{ needs.engine.outputs.reuse || github.run_id }}
+          github-token: ${{ github.token }}
 
       - name: Version
         id: version
