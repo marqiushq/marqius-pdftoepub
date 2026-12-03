@@ -1,0 +1,122 @@
+name: check
+
+# Installs Marqius PDF to EPUB from its public channels exactly as their pages print it, on GitHub's own
+# Windows, Apple silicon and ARM64 Linux machines, and converts a book on each. The checks are the
+# engine's own scripts, read with the read-only key; nothing is published.
+run-name: check ${{ inputs.channels }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      channels:
+        description: "Comma-separated: download, docker, homebrew, scoop, npm, pypi, rubygems, nuget, winget, chocolatey"
+        required: false
+        default: "download,docker,homebrew,scoop"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      CHANNELS: ${{ inputs.channels }}
+      EXPECT_VERSION: 0.1.0-beta.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The engine commit of the package recipes
+        id: engine
+        shell: bash
+        run: echo "commit=$(tr -d ' \r\n' < release/packages)" >> "$GITHUB_OUTPUT"
+
+      - name: The engine's check scripts only (read-only key)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ secrets.ENGINE_REPO }}
+          ref: ${{ steps.engine.outputs.commit }}
+          ssh-key: ${{ secrets.ENGINE_DEPLOY_KEY }}
+          path: engine
+          persist-credentials: false
+          sparse-checkout: |
+            release/pdftoepub/packages/tests/
+          sparse-checkout-cone-mode: false
+
+      - name: The release's program, downloaded and checked against SHA256SUMS
+        if: contains(env.CHANNELS, 'download')
+        shell: bash
+        run: |
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Windows-X64) f=marqius-pdftoepub-windows-x86_64.exe ;;
+            macOS-ARM64) f=marqius-pdftoepub-macos-arm64 ;;
+            Linux-ARM64) f=marqius-pdftoepub-linux-arm64 ;;
+            *) echo "no program for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
+          esac
+          mkdir -p dl && cd dl
+          curl -fsSLO "https://github.com/marqiushq/marqius-pdftoepub/releases/download/v$EXPECT_VERSION/$f"
+          curl -fsSLO "https://github.com/marqiushq/marqius-pdftoepub/releases/download/v$EXPECT_VERSION/SHA256SUMS"
+          grep " $f\$" SHA256SUMS > one.sum && { sha256sum -c one.sum 2>/dev/null || shasum -a 256 -c one.sum; }
+          chmod +x "$f"
+          said=$("./$f" --version | tr -d '\r')
+          echo "$said"
+          [ "$said" = "marqius-pdftoepub $EXPECT_VERSION" ]
+
+      - name: Docker Hub's image, as its page prints it
+        if: contains(env.CHANNELS, 'docker') && runner.os == 'Linux'
+        shell: bash
+        run: |
+          said=$(docker run --rm marqius/pdftoepub --version)
+          echo "$said"
+          [ "$said" = "marqius-pdftoepub $EXPECT_VERSION" ]
+
+      - name: Homebrew, as the tap prints it
+        if: contains(env.CHANNELS, 'homebrew') && runner.os == 'macOS'
+        shell: bash
+        run: sh engine/release/pdftoepub/packages/tests/check-homebrew.sh 'brew install marqiushq/tap/marqius-pdftoepub'
+
+      - name: Scoop, as the bucket prints it
+        if: contains(env.CHANNELS, 'scoop') && runner.os == 'Windows'
+        shell: pwsh
+        env:
+          INSTALL_SCOOP: '1'
+        run: ./engine/release/pdftoepub/packages/tests/check-scoop.ps1
+
+      - name: npm, as its page prints it
+        if: contains(env.CHANNELS, 'npm')
+        shell: bash
+        run: sh engine/release/pdftoepub/packages/tests/check-npm.sh 'npm install -g marqius-pdftoepub'
+
+      - name: pip, as its page prints it
+        if: contains(env.CHANNELS, 'pypi')
+        shell: bash
+        run: sh engine/release/pdftoepub/packages/tests/check-pypi.sh 'pip install marqius-pdftoepub'
+
+      - name: RubyGems, as its page prints it
+        if: contains(env.CHANNELS, 'rubygems')
+        shell: bash
+        run: sh engine/release/pdftoepub/packages/tests/check-ruby.sh 'gem install marqius-pdftoepub --pre'
+
+      - name: NuGet, as its page prints it
+        if: contains(env.CHANNELS, 'nuget')
+        shell: pwsh
+        run: |
+          if ($IsWindows) { ./engine/release/pdftoepub/packages/tests/check-nuget.ps1 }
+          else { sh engine/release/pdftoepub/packages/tests/check-nuget.sh 'dotnet tool install -g Marqius.PdfToEpub --prerelease' }
+
+      - name: winget, once its pull request is merged
+        if: contains(env.CHANNELS, 'winget') && runner.os == 'Windows'
+        shell: pwsh
+        run: ./engine/release/pdftoepub/packages/tests/check-winget.ps1
+
+      - name: Chocolatey, once its moderators approve it
+        if: contains(env.CHANNELS, 'chocolatey') && runner.os == 'Windows'
+        shell: pwsh
+        run: ./engine/release/pdftoepub/packages/tests/check-chocolatey.ps1
